@@ -38,10 +38,10 @@ const UpdateTask = () => {
       setFormData({
         title: data.title,
         description: data.description,
-        assignedTo: data.assignedTo,
+        assignedTo: data.assigned_to || data.assignedTo,
         priority: data.priority,
-        startDate: data.startDate.split('T')[0],
-        endDate: data.endDate.split('T')[0],
+        startDate: data.start_date ? data.start_date.split('T')[0] : (data.startDate ? data.startDate.split('T')[0] : ''),
+        endDate: data.due_date ? data.due_date.split('T')[0] : (data.endDate ? data.endDate.split('T')[0] : ''),
         status: data.status,
       });
     } catch (error) {
@@ -53,9 +53,11 @@ const UpdateTask = () => {
 
   const fetchEmployees = async () => {
     try {
-      const data = await employeeService.getAllEmployees();
-      setEmployees(data.filter(emp => emp.role === 'employee'));
+      const response = await employeeService.getAllEmployees();
+      const data = response.data || response;
+      setEmployees(Array.isArray(data) ? data.filter(emp => emp.role === 'employee') : []);
     } catch (error) {
+      console.error('Error fetching employees:', error);
       showAlert('Failed to fetch employees', 'danger');
     }
   };
@@ -74,7 +76,17 @@ const UpdateTask = () => {
 
     setLoading(true);
     try {
-      await taskService.updateTask(id, formData);
+      // Transform data to match backend API
+      const taskData = {
+        title: formData.title,
+        description: formData.description,
+        assigned_to: parseInt(formData.assignedTo),
+        priority: formData.priority,
+        due_date: formData.endDate,
+        status: formData.status
+      };
+      
+      await taskService.updateTask(id, taskData);
       showAlert('Task updated successfully', 'success');
       setTimeout(() => {
         if (user.role === 'admin') navigate('/admin-dashboard');
@@ -82,7 +94,8 @@ const UpdateTask = () => {
         else navigate('/employee-dashboard');
       }, 1500);
     } catch (error) {
-      showAlert('Failed to update task', 'danger');
+      console.error('Error updating task:', error);
+      showAlert(error.response?.data?.message || 'Failed to update task', 'danger');
     } finally {
       setLoading(false);
     }

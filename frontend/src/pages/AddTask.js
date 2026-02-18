@@ -29,9 +29,11 @@ const AddTask = () => {
 
   const fetchEmployees = async () => {
     try {
-      const data = await employeeService.getAllEmployees();
-      setEmployees(data.filter(emp => emp.role === 'employee'));
+      const response = await employeeService.getAllEmployees();
+      const data = response.data || response;
+      setEmployees(Array.isArray(data) ? data.filter(emp => emp.role === 'employee') : []);
     } catch (error) {
+      console.error('Error fetching employees:', error);
       showAlert('Failed to fetch employees', 'danger');
     }
   };
@@ -60,13 +62,24 @@ const AddTask = () => {
 
     setLoading(true);
     try {
-      await taskService.addTask(formData);
+      // Transform data to match backend API
+      const taskData = {
+        title: formData.title,
+        description: formData.description,
+        assigned_to: parseInt(formData.assignedTo),
+        priority: formData.priority,
+        due_date: formData.endDate,
+        status: formData.status
+      };
+      
+      await taskService.addTask(taskData);
       showAlert('Task added successfully', 'success');
       setTimeout(() => {
         navigate(user.role === 'admin' ? '/admin-dashboard' : '/manager-dashboard');
       }, 1500);
     } catch (error) {
-      showAlert('Failed to add task', 'danger');
+      console.error('Error adding task:', error);
+      showAlert(error.response?.data?.message || 'Failed to add task', 'danger');
     } finally {
       setLoading(false);
     }
